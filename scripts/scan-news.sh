@@ -174,10 +174,77 @@ for term in "${SEARCH_TERMS[@]}"; do
   rate_limit
 done
 
-# ─── Deduplicate by URL ───
+# Normalize and deduplicate records
 UNIQUE_RESULTS=0
 if [[ -f "$SCAN_FILE" ]]; then
-  UNIQUE_RESULTS=$(sort -u "$SCAN_FILE" -o "$SCAN_FILE" && wc -l < "$SCAN_FILE" | tr -d ' ')
+  python3 - "$SCAN_FILE" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+scan_file = Path(sys.argv[1])
+
+def normalize_title(title: str) -> str:
+    return re.sub(r"\s+", " ", (title or "").strip()).casefold()
+
+def title_key(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", normalize_title(title))
+
+def unwrap_url(raw_url: str) -> str:
+    if not raw_url:
+        return raw_url
+    parsed = urlparse(raw_url)
+    if "bing.com" in parsed.netloc:
+        target = parse_qs(parsed.query).get("url", [])
+        if target:
+            return unquote(target[0])
+    return raw_url
+
+def normalize_outlet(outlet: str, raw_url: str) -> str:
+    if outlet and outlet.strip() and outlet.strip().lower() != "unknown":
+        return outlet.strip()
+    parsed = urlparse(raw_url)
+    host = parsed.netloc.lower().replace("www.", "")
+    if not host:
+        return "unknown"
+    return host
+
+best_by_key = {}
+
+with scan_file.open() as f:
+    for raw_line in f:
+        raw_line = raw_line.strip()
+        if not raw_line:
+            continue
+        try:
+            item = json.loads(raw_line)
+        except json.JSONDecodeError:
+            continue
+
+        item["url"] = unwrap_url(item.get("url", ""))
+        item["outlet"] = normalize_outlet(item.get("outlet", ""), item.get("url", ""))
+        item["title"] = re.sub(r"\s+", " ", (item.get("title", "") or "").strip())
+
+        key = title_key(item.get("title", "")) or item.get("url", "")
+        current = best_by_key.get(key)
+        score = (
+            1 if item.get("outlet") != "unknown" else 0,
+            1 if item.get("source") == "google_news" else 0,
+            -len(item.get("url", "")),
+        )
+        if current is None or score > current[0]:
+            best_by_key[key] = (score, item)
+
+items = [entry[1] for entry in best_by_key.values()]
+items.sort(key=lambda item: (normalize_title(item.get("title", "")), item.get("published", "")))
+
+with scan_file.open("w") as f:
+    for item in items:
+        f.write(json.dumps(item, ensure_ascii=False) + "\n")
+PY
+  UNIQUE_RESULTS=$(wc -l < "$SCAN_FILE" | tr -d ' ')
 fi
 
 # ─── Output ───
