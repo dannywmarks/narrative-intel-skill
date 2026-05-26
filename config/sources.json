@@ -1,0 +1,45 @@
+{
+  "news_sources": {
+    "google_news_rss": {
+      "enabled": true,
+      "base_url": "https://news.google.com/rss/search",
+      "params": "hl=en-US&gl=US&ceid=US:en",
+      "rate_limit_ms": 2000,
+      "note": "Free, no API key needed, RSS/XML format"
+    },
+    "bing_news_rss": {
+      "enabled": true,
+      "base_url": "https://www.bing.com/news/search",
+      "params": "format=rss",
+      "rate_limit_ms": 2000,
+      "note": "Free, no API key needed, RSS/XML format"
+    },
+    "reddit_json": {
+      "enabled": true,
+      "base_url": "https://www.reddit.com/search.json",
+      "rate_limit_ms": 2000,
+      "note": "Free public JSON API, no auth needed"
+    }
+  },
+  "narrative_categories": [
+    "NEUTRAL",
+    "CONTROVERSY",
+    "CONSPIRACY",
+    "ASSOCIATION",
+    "EXPOSE",
+    "WEALTH_RESENTMENT",
+    "POLITICAL",
+    "FAMILY_TARGETING",
+    "RESURFACED"
+  ],
+  "catalyst_thresholds": {
+    "monitor": 3,
+    "alert": 6,
+    "urgent": 7
+  },
+  "defaults": {
+    "scan_hours": 24,
+    "max_results_per_source": 20,
+    "include_orbit": true
+  }
+}
